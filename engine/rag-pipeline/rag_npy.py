@@ -28,7 +28,7 @@ ORIGINAL_MARKER = "#<-- Original Content -->#"
 
 TOP_K_CHUNKS = 30  # each retriever (dense, BM25) returns this many; reranker keeps this many
 TOP_N_EXPLOITS = 5
-MAX_NEW_TOKENS = 1500  # room for the model's <think> block + the final explanation
+MAX_NEW_TOKENS = 3000  # room for the model's <think> block + the final explanation
 
 
 # Load the prebuilt index
@@ -203,7 +203,7 @@ def retrieve_original_documents(doc_paths):
 # LLM explanations (query + one original document at a time)
 PROMPT = ChatPromptTemplate.from_template(
     """You are a cybersecurity document retrieval assistant.
-The user is searching for cybersecurity exploit documentation.
+The user is searching for cybersecurity exploit documentation and may not be a security expert, so use plain language.
 
 User Query:
 {query}
@@ -214,11 +214,11 @@ Original Exploit Document:
 Explain why this exploit document is relevant to the user's query.
 
 Instructions:
-- Use only information supported by the original document.
-- Explain the vulnerability and its relevance to the query.
-- If the document is not directly relevant to the query, start your answer with "Not directly relevant:" and briefly say what the document is actually about. Do not stretch the connection.
-- Do not invent technical details.
-- Keep the explanation concise and understandable.
+- Use only information supported by the original document. Do not invent technical details.
+- Take product names, versions and attack types (local or remote) from the document, not from the query. If the document differs from what the query mentions, say how in one short phrase.
+- If the document is about a different product or a different kind of vulnerability than the query, start your answer with "Not directly relevant:" and briefly say what the document is actually about.
+- If it is the same product and kind of vulnerability but a different version or component, treat it as a close match and say what differs.
+- Keep the explanation concise (2-4 sentences).
 - Do not provide instructions for unauthorized exploitation.
 
 Explanation:"""
