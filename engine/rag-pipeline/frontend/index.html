@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="color-scheme" content="dark">
+		<title>Cybersecurity Search - Search</title>
+		<link rel="stylesheet" href="/static/styles.css">
+		<script src="/static/app.js" defer></script>
+	</head>
+
+	<body>
+		<nav>
+			<span>CyberDoc Expansion Search</span>
+			<a href="/docs">API docs</a>
+		</nav>
+
+		<header class="intro">
+			<h1>Search exploit documentation</h1>
+			<p>
+				Describe what you are looking for in plain language. Results are ranked
+				by the RAG pipeline and include a short explanation for each document.
+			</p>
+		</header>
+
+		<main>
+			<form id="search-form" class="search">
+				<input
+					id="search-input"
+					type="search"
+					placeholder="e.g. how can someone get a shell by overflowing the mail program"
+					autocomplete="off"
+					aria-label="Search query"
+					required
+				>
+				<button id="search-button" type="submit">Search</button>
+			</form>
+
+			<p id="status" class="status" role="status" aria-live="polite"></p>
+			<ol id="results" class="results" aria-live="polite"></ol>
+		</main>
+	</body>
+</html>

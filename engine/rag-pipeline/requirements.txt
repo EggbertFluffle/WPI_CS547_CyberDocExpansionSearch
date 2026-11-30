@@ -9,7 +9,9 @@ rank_bm25
 langchain-core
 langchain-classic
 langchain-community
-langchain-huggingface
 fastapi
 uvicorn
-deepeval
+# deepeval 3.x/4.x requires click<8.4, which conflicts with huggingface-hub 1.x.
+deepeval==2.7.9
+# deepeval 2.x passes a Sentry option that sentry-sdk 3.x no longer accepts.
+sentry-sdk<3

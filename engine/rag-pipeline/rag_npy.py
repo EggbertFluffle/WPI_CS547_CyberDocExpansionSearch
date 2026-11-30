@@ -5,10 +5,11 @@ from typing import Any, List
 import numpy as np
 from llama_cpp import Llama
 from langchain_core.documents import Document
+from langchain_core.messages import AIMessage
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_huggingface import HuggingFacePipeline, ChatHuggingFace
+from langchain_core.runnables import RunnableLambda
 from langchain_community.cross_encoders import HuggingFaceCrossEncoder
 from langchain_community.retrievers import BM25Retriever
 from langchain_classic.retrievers import EnsembleRetriever, ContextualCompressionRetriever
@@ -22,6 +23,8 @@ EMBEDDINGS_PATH = PROJECT_ROOT / "engine" / "indexing" / "embeddings.npy"
 CHUNKS_PATH = PROJECT_ROOT / "engine" / "indexing" / "chunks.tsv"
 
 MODEL_NAME = "saidutta69/LFM2.5-8B-A1B-heretic"
+GGUF_FILENAME = "LFM2.5-8B-A1B-heretic-Q4_K_M.gguf"  # fits in RAM; avoids MoE disk offload
+EMBEDDING_MODEL = "nomic-ai/nomic-embed-text-v1.5-GGUF"
 RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
 
 ORIGINAL_MARKER = "#<-- Original Content -->#"
@@ -29,6 +32,8 @@ ORIGINAL_MARKER = "#<-- Original Content -->#"
 TOP_K_CHUNKS = 30  # each retriever (dense, BM25) returns this many; reranker keeps this many
 TOP_N_EXPLOITS = 5
 MAX_NEW_TOKENS = 1500  # room for the model's <think> block + the final explanation
+LLM_CONTEXT_SIZE = 16384  # prompt + answer; also fits the 8192-token DeepEval judge
+MAX_DOCUMENT_CHARS = 40_000  # keep individual exploit documents inside that window
 
 
 # Load the prebuilt index
@@ -85,7 +90,7 @@ def load_index():
 # Query embedding
 def load_embedding_model():
     return Llama.from_pretrained(
-        repo_id="nomic-ai/nomic-embed-text-v1.5-GGUF",
+        repo_id=EMBEDDING_MODEL,
         filename="*Q8_0.gguf",
         embedding=True,
         n_ctx=2048,
@@ -225,18 +230,50 @@ Explanation:"""
 )
 
 
+_gguf_llm = None
+
+
+def _get_gguf_llm():
+    """Load the quantized model once; share it between the RAG chain and DeepEval judge."""
+    global _gguf_llm
+    if _gguf_llm is None:
+        _gguf_llm = Llama.from_pretrained(
+            repo_id=MODEL_NAME,
+            filename=GGUF_FILENAME,
+            n_ctx=LLM_CONTEXT_SIZE,
+            n_batch=512,
+            verbose=False,
+        )
+    return _gguf_llm
+
+
 def build_llm(max_new_tokens=MAX_NEW_TOKENS):
-    hf_pipeline = HuggingFacePipeline.from_model_id(
-        model_id=MODEL_NAME,
-        task="text-generation",
-        device_map="auto",
-        pipeline_kwargs={
-            "max_new_tokens": max_new_tokens,
-            "do_sample": False,
-            "return_full_text": False,
-        },
-    )
-    return ChatHuggingFace(llm=hf_pipeline)
+    """Return a LangChain-compatible Runnable backed by llama.cpp.
+
+    transformers is unusable here: the model is a 32-expert MoE whose BF16
+    weights have to be disk-offloaded, and the root filesystem is full.  The
+    Q4_K_M GGUF instead runs entirely in RAM (llama.cpp has lfm2moe support).
+    """
+    llm = _get_gguf_llm()
+
+    def _invoke(prompt):
+        # The RAG chain passes a ChatPromptValue; DeepEval passes a plain string.
+        if isinstance(prompt, str):
+            text = prompt
+        elif hasattr(prompt, "to_messages"):
+            text = prompt.to_messages()[-1].content
+        else:
+            text = prompt.to_string()
+
+        response = llm.create_chat_completion(
+            messages=[{"role": "user", "content": text}],
+            max_tokens=max_new_tokens,
+            temperature=0,
+        )
+        return AIMessage(content=response["choices"][0]["message"]["content"])
+
+    return RunnableLambda(_invoke)
+
 
 def build_explanation_chain():
     return PROMPT | build_llm() | StrOutputParser()
@@ -254,8 +291,13 @@ def strip_think(text):
 def generate_explanations(query, documents, explanation_chain):
     results = []
     for doc in documents:
+        content = doc["content"]
+        if len(content) > MAX_DOCUMENT_CHARS:
+            # Some corpus files are multi-megabyte; keep the prompt in context.
+            print(f"Truncating {doc['doc_path']} to {MAX_DOCUMENT_CHARS} chars for the LLM")
+            content = content[:MAX_DOCUMENT_CHARS] + "\n... [truncated] ..."
         explanation = explanation_chain.invoke(
-            {"query": query, "document": doc["content"]}
+            {"query": query, "document": content}
         )
         results.append({**doc, "explanation": strip_think(explanation)})
     return results

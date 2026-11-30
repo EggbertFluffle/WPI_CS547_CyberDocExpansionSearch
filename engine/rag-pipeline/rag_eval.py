@@ -1,7 +1,7 @@
 """
 DeepEval scoring for the RAG pipeline (Answer Relevancy, Faithfulness, Contextual Relevancy).
 
-The judge is the same HuggingFace LLM the RAG pipeline uses (rag_npy.MODEL_NAME).
+The judge is the same local GGUF LLM (via llama.cpp) the RAG pipeline uses (rag_npy.MODEL_NAME).
 
 Use from another file (e.g. the API):
     import rag_eval
@@ -34,7 +34,7 @@ JUDGE_MAX_NEW_TOKENS = 8192  # judge answers are long JSON verdicts plus the mod
 
 
 class HFJudge(DeepEvalBaseLLM):
-    """DeepEval judge model backed by the same HuggingFace LLM as the RAG pipeline."""
+    """DeepEval judge model backed by the same GGUF LLM as the RAG pipeline."""
 
     def __init__(self):
         self.chat_model = rag_npy.build_llm(JUDGE_MAX_NEW_TOKENS)
@@ -68,7 +68,7 @@ class HFJudge(DeepEvalBaseLLM):
         return self.generate(prompt, schema)
 
     def get_model_name(self):
-        return f"HuggingFace ({rag_npy.MODEL_NAME})"
+        return f"llama.cpp GGUF ({rag_npy.MODEL_NAME})"
 
 
 _judge = None

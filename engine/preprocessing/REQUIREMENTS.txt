@@ -1,0 +1,5 @@
+# Direct dependencies for the preprocessing script.
+# preprocess.py only talks to llama-server over HTTP; the server itself is a
+# separate binary (see notes.txt), not a pip package.
+requests==2.34.2
+tqdm==4.70.1

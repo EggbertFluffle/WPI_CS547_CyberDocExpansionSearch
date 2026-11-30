@@ -1,0 +1,7 @@
+# Local-only runner scripts for the engine parts
+/engine/preprocessing/run.sh
+/engine/preprocessing/.venv/
+/engine/indexing/run.sh
+/engine/rag-pipeline/run_rag.sh
+/engine/rag-pipeline/run_api.sh
+/engine/rag-pipeline/run_eval.sh

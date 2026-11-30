@@ -1,0 +1,160 @@
+@import url('https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap');
+
+* {
+	margin: 0;
+	padding: 0;
+
+	--background1: #36311F;
+	--background2: #59544B;
+	--foreground: #FFFFFF;
+	--accent1: #A6C36F;
+	--accent2: #BEEF9E;
+
+	font-family: "Ubuntu", sans-serif;
+	color: var(--foreground);
+}
+
+::selection, ::-moz-selection {
+	background-color: var(--accent2);
+	color: var(--background1);
+}
+
+html {
+	background: var(--background1);
+}
+
+body {
+	width: min(60rem, calc(100% - 2rem));
+	margin-inline: auto;
+	padding: 2rem;
+	background: var(--background2);
+	min-height: 100vh;
+}
+
+nav {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	padding-bottom: 1rem;
+	border-bottom: 1px solid var(--accent1);
+}
+
+a {
+	color: var(--accent2);
+}
+
+.intro {
+	margin-block: 2rem 1rem;
+}
+
+h1 {
+	text-align: center;
+	margin-inline: auto;
+	margin-bottom: 0.5rem;
+	font-size: 2.25rem;
+}
+
+.intro p {
+	text-align: center;
+	color: var(--accent2);
+}
+
+.search {
+	display: flex;
+	width: 100%;
+	margin-block: 2rem 1rem;
+	font-size: 1.25rem;
+}
+
+#search-input {
+	flex-grow: 1;
+	min-width: 0;
+	border: none;
+	padding: 0.75rem;
+	margin-right: 1rem;
+	background: var(--foreground);
+	color: var(--background2);
+	font: inherit;
+}
+
+#search-input:focus-visible {
+	outline: 2px solid var(--accent2);
+	outline-offset: 2px;
+}
+
+#search-button {
+	padding: 0.75rem 1.5rem;
+	color: var(--background2);
+	background-color: var(--accent2);
+	border: none;
+	font: inherit;
+	transition: background-color 0.1s linear;
+}
+
+#search-button:hover:not(:disabled) {
+	cursor: pointer;
+	background-color: var(--accent1);
+}
+
+#search-button:disabled {
+	cursor: progress;
+	opacity: 0.7;
+}
+
+.status {
+	min-height: 1.5rem;
+	margin-bottom: 1rem;
+	color: var(--accent2);
+}
+
+.results {
+	list-style: none;
+	display: grid;
+	gap: 1rem;
+}
+
+.result {
+	padding: 1rem 1.25rem;
+	background: var(--background1);
+	border-left: 4px solid var(--accent1);
+}
+
+.result h2 {
+	font-size: 1.25rem;
+	margin-bottom: 0.5rem;
+}
+
+.result .file {
+	margin-bottom: 0.75rem;
+	font-size: 0.95rem;
+	color: var(--accent2);
+}
+
+.result .label {
+	color: var(--accent1);
+}
+
+code {
+	word-break: break-word;
+}
+
+.result .explanation {
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+
+@media (max-width: 40rem) {
+	body {
+		padding: 1rem;
+	}
+
+	.search {
+		flex-direction: column;
+	}
+
+	#search-input {
+		margin-right: 0;
+		margin-bottom: 0.75rem;
+	}
+}
