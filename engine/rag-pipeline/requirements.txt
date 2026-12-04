@@ -10,6 +10,7 @@ langchain-core
 langchain-classic
 langchain-community
 langchain-huggingface
+langchain-openai
 fastapi
 uvicorn
 sentry-sdk>=2,<3

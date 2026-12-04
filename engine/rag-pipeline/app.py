@@ -1,6 +1,9 @@
 import threading
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 import rag_npy
 
@@ -16,9 +19,16 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 pipeline = rag_npy.load_pipeline()  # loads the index and models once, at startup
 lock = threading.Lock()  # the models can't safely handle two requests at once
 
+FRONTEND_PATH = Path(__file__).resolve().parent / "frontend.html"
+
+
 @app.get("/")
-async def root():
-    return {"message": "Welcome to the CyberDoc Expansion Search API!"}
+def root():
+    return FileResponse(FRONTEND_PATH, media_type="text/html")
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 @app.get("/search")
 def search(query: str):

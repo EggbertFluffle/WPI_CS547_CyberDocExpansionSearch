@@ -1,4 +1,6 @@
+import os
 import sys
+import time
 from pathlib import Path
 from typing import Any, List
 
@@ -8,11 +10,10 @@ from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_huggingface import HuggingFacePipeline, ChatHuggingFace
+from langchain_openai import ChatOpenAI
 from langchain_community.cross_encoders import HuggingFaceCrossEncoder
 from langchain_community.retrievers import BM25Retriever
-from langchain_classic.retrievers import EnsembleRetriever, ContextualCompressionRetriever
-from langchain_classic.retrievers.document_compressors import CrossEncoderReranker
+from langchain_classic.retrievers import EnsembleRetriever
 
 
 HERE = Path(__file__).resolve().parent
@@ -23,6 +24,9 @@ CHUNKS_PATH = PROJECT_ROOT / "engine" / "indexing" / "chunks.tsv"
 
 MODEL_NAME = "saidutta69/LFM2.5-8B-A1B-heretic"
 RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
+
+# Base URL of the llama.cpp server that runs MODEL_NAME (OpenAI-compatible API).
+LLAMA_SERVER_URL = os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8080")
 
 ORIGINAL_MARKER = "#<-- Original Content -->#"
 
@@ -123,25 +127,33 @@ class NpyDenseRetriever(BaseRetriever):
 
 # Retrieval: hybrid top-K chunks -> rerank -> group by doc -> top unique docs
 def retrieve_top_exploits(query, retriever, dense_retriever, reranker):
+    t0 = time.perf_counter()
     dense_hits = dense_retriever.invoke(query)
-    print(f"\nDense retrieval - top {len(dense_hits)} chunks by cosine similarity:")
+    print(f"\n[{time.perf_counter() - t0:.1f}s] Dense retrieval - top {len(dense_hits)} chunks by cosine similarity:")
     for c in dense_hits:
         print(f"  {c.metadata['doc_path']:<35} chunk {c.metadata['chunk_index']:<3} cosine={c.metadata['cosine']:.4f}")
 
-    # Hybrid retrieval (dense + BM25), then rerank
-    reranked_chunks = retriever.invoke(query)
+    # Hybrid retrieval (dense + BM25), then rerank. This reproduces the reference
+    # pipeline exactly: score every candidate, sort by score, keep TOP_K_CHUNKS,
+    # then group those chunks by document. (The reference scores the surviving
+    # chunks a second time only to print their scores; that pass does not affect
+    # the ranking, so it is skipped here.)
+    t0 = time.perf_counter()
+    candidates = retriever.invoke(query)
+    print(f"\n[{time.perf_counter() - t0:.1f}s] Hybrid retrieval - {len(candidates)} candidate chunks")
 
-    rerank_scores = reranker.model.score(
-        [(query, c.page_content) for c in reranked_chunks]
-    )
+    t0 = time.perf_counter()
+    rerank_scores = list(reranker.score([(query, c.page_content) for c in candidates]))
+    ranked = sorted(zip(candidates, rerank_scores), key=lambda pair: pair[1], reverse=True)[:TOP_K_CHUNKS]
+    print(f"[{time.perf_counter() - t0:.1f}s] Reranker scoring")
     print("\nAfter reranking - reranker score:")
-    for c, s in zip(reranked_chunks, rerank_scores):
+    for c, s in ranked:
         print(f"  {c.metadata['doc_path']:<35} chunk {c.metadata['chunk_index']:<3} score={s:.4f}")
 
     # Chunks are ordered by relevance, so the first chunk seen for a doc
     # decides that doc's position.
     unique_doc_paths = []
-    for chunk in reranked_chunks:
+    for chunk, _ in ranked:
         doc_path = chunk.metadata["doc_path"]
         if doc_path not in unique_doc_paths:
             unique_doc_paths.append(doc_path)
@@ -226,17 +238,14 @@ Explanation:"""
 
 
 def build_llm(max_new_tokens=MAX_NEW_TOKENS):
-    hf_pipeline = HuggingFacePipeline.from_model_id(
-        model_id=MODEL_NAME,
-        task="text-generation",
-        device_map="auto",
-        pipeline_kwargs={
-            "max_new_tokens": max_new_tokens,
-            "do_sample": False,
-            "return_full_text": False,
-        },
+    return ChatOpenAI(
+        model="local",
+        base_url=f"{LLAMA_SERVER_URL}/v1",
+        api_key="llama-cpp",  # llama.cpp does not check the key
+        temperature=0,
+        max_tokens=max_new_tokens,
+        timeout=900,
     )
-    return ChatHuggingFace(llm=hf_pipeline)
 
 def build_explanation_chain():
     return PROMPT | build_llm() | StrOutputParser()
@@ -251,13 +260,23 @@ def strip_think(text):
     return text.strip()
 
 
+MAX_DOC_CHARS = 6000
+
+
 def generate_explanations(query, documents, explanation_chain):
     results = []
     for doc in documents:
-        explanation = explanation_chain.invoke(
-            {"query": query, "document": doc["content"]}
+        content = doc["content"]
+        if len(content) > MAX_DOC_CHARS:
+            content = content[:MAX_DOC_CHARS] + "\n...[truncated]..."
+        t0 = time.perf_counter()
+        explanation = strip_think(
+            explanation_chain.invoke({"query": query, "document": content})
         )
-        results.append({**doc, "explanation": strip_think(explanation)})
+        print(f"[{time.perf_counter() - t0:.1f}s] LLM explanation for exploit {doc['exploit_id']}")
+        if not explanation:
+            explanation = "No explanation was generated for this document."
+        results.append({**doc, "explanation": explanation})
     return results
 
 
@@ -288,17 +307,12 @@ def load_pipeline():
         weights=[0.5, 0.5],
     )
 
-    reranker = CrossEncoderReranker(
-        model=HuggingFaceCrossEncoder(model_name=RERANKER_MODEL),
-        top_n=TOP_K_CHUNKS,
-    )
-    retriever = ContextualCompressionRetriever(
-        base_compressor=reranker,
-        base_retriever=hybrid_retriever,
+    reranker = HuggingFaceCrossEncoder(
+        model_name=RERANKER_MODEL, model_kwargs={"device": "cpu"}
     )
 
     explanation_chain = build_explanation_chain()
-    return retriever, dense_retriever, reranker, explanation_chain
+    return hybrid_retriever, dense_retriever, reranker, explanation_chain
 
 
 # to debug this pipeline
@@ -322,18 +336,13 @@ def main():
         weights=[0.5, 0.5],
     )
 
-    reranker = CrossEncoderReranker(
-        model=HuggingFaceCrossEncoder(model_name=RERANKER_MODEL),
-        top_n=TOP_K_CHUNKS,  # keep all reranked chunks; grouping picks the top 5 docs
-    )
-    retriever = ContextualCompressionRetriever(
-        base_compressor=reranker,
-        base_retriever=hybrid_retriever,
+    reranker = HuggingFaceCrossEncoder(
+        model_name=RERANKER_MODEL, model_kwargs={"device": "cpu"}
     )
 
     explanation_chain = build_explanation_chain()
 
-    results = search_exploits(query, retriever, dense_retriever, reranker, explanation_chain)
+    results = search_exploits(query, hybrid_retriever, dense_retriever, reranker, explanation_chain)
 
     print(f"\nQuery: {query}")
     for i, r in enumerate(results, start=1):
