@@ -29,6 +29,7 @@ ORIGINAL_MARKER = "#<-- Original Content -->#"
 TOP_K_CHUNKS = 30  # each retriever (dense, BM25) returns this many; reranker keeps this many
 TOP_N_EXPLOITS = 5
 MAX_NEW_TOKENS = 3000  # room for the model's <think> block + the final explanation
+LAST_RANK_SCORES = {}
 
 
 # Load the prebuilt index
@@ -134,6 +135,10 @@ def retrieve_top_exploits(query, retriever, dense_retriever, reranker):
     rerank_scores = reranker.model.score(
         [(query, c.page_content) for c in reranked_chunks]
     )
+    global LAST_RANK_SCORES
+    LAST_RANK_SCORES = {}
+    for c, s in zip(reranked_chunks, rerank_scores):
+        LAST_RANK_SCORES.setdefault(c.metadata["doc_path"], float(s))  
     print("\nAfter reranking - reranker score:")
     for c, s in zip(reranked_chunks, rerank_scores):
         print(f"  {c.metadata['doc_path']:<35} chunk {c.metadata['chunk_index']:<3} score={s:.4f}")
