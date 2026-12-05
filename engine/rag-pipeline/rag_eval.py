@@ -174,8 +174,9 @@ EXCEL_COLUMNS = [
     "Answer Relevancy Score", "Answer Relevancy Reason",
     "Faithfulness Score", "Faithfulness Reason",
     "Contextual Relevancy Score", "Contextual Relevancy Reason",
+    "rank-score",
 ]
-EXCEL_WIDTHS = [40, 12, 30, 70, 12, 50, 12, 50, 12, 50]
+EXCEL_WIDTHS = [40, 12, 30, 70, 12, 50, 12, 50, 12, 50, 12]
 METRIC_NAMES = ["Answer Relevancy", "Faithfulness", "Contextual Relevancy"]
 
 
@@ -209,11 +210,12 @@ def clean(value):
     return ILLEGAL_CHARACTERS_RE.sub("", value) if isinstance(value, str) else value
 
 
-def result_row(query, r, scores, error=""):
+def result_row(query, r, scores, error="", rank_score=None):
     row = [query, r["exploit_id"], r["doc_path"], r["explanation"]]
     for name in METRIC_NAMES:
         m = scores.get(name, {})
         row += [m.get("score"), m.get("reason", error)]
+    row.append(rank_score)
     return row
 
 
@@ -231,7 +233,7 @@ def run_excel(path_arg, pipeline):
     wb = Workbook()
     ws = wb.active
     ws.append(EXCEL_COLUMNS)
-    for col, width in zip("ABCDEFGHIJ", EXCEL_WIDTHS):
+    for col, width in zip("ABCDEFGHIJK", EXCEL_WIDTHS):
         ws.column_dimensions[col].width = width
 
     for n, query in enumerate(queries, start=1):
@@ -242,12 +244,15 @@ def run_excel(path_arg, pipeline):
         except SystemExit as exc:  # no retrieved document found in the corpus
             ws.append([query, "", "", f"ERROR: {exc}"])
         else:
+            rank_scores = rag_npy.LAST_RANK_SCORES 
             for r in results:
                 try:
                     scores, error = evaluate_response(query, r["explanation"], r["content"]), ""
                 except Exception as exc:  # e.g. the judge returned malformed JSON
                     scores, error = {}, f"ERROR: {exc}"
-                ws.append([clean(v) for v in result_row(query, r, scores, error)])
+                ws.append([clean(v) for v in result_row(
+                    query, r, scores, error, rank_scores.get(r["doc_path"])  
+                )])
         for row in ws.iter_rows(min_row=start_row, max_row=ws.max_row):
             for cell in row:
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
