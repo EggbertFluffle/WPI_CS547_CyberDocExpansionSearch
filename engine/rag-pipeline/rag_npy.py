@@ -33,6 +33,7 @@ ORIGINAL_MARKER = "#<-- Original Content -->#"
 TOP_K_CHUNKS = 30  # each retriever (dense, BM25) returns this many; reranker keeps this many
 TOP_N_EXPLOITS = 5
 MAX_NEW_TOKENS = 3000  # room for the model's <think> block + the final explanation
+LAST_RANK_SCORES = {}  # {doc_path: reranker score} from the last retrieve_top_exploits() call
 
 
 # Load the prebuilt index
@@ -152,13 +153,13 @@ def retrieve_top_exploits(query, retriever, dense_retriever, reranker):
 
     # Chunks are ordered by relevance, so the first chunk seen for a doc
     # decides that doc's position.
-    unique_doc_paths = []
-    for chunk, _ in ranked:
-        doc_path = chunk.metadata["doc_path"]
-        if doc_path not in unique_doc_paths:
-            unique_doc_paths.append(doc_path)
+    # A doc's relevancy score is the reranker score of that first (best) chunk.
+    global LAST_RANK_SCORES
+    LAST_RANK_SCORES = {}
+    for chunk, score in ranked:
+        LAST_RANK_SCORES.setdefault(chunk.metadata["doc_path"], float(score))
 
-    return unique_doc_paths[:TOP_N_EXPLOITS]
+    return list(LAST_RANK_SCORES)[:TOP_N_EXPLOITS]  # dicts keep insertion order = best first
 
 
 # Re-read each doc from the corpus and keep only the ORIGINAL content
@@ -175,18 +176,54 @@ def extract_original(text):
     return "" if newline == -1 else text[newline + 1:].lstrip("\r\n")
 
 
-_name_index = None
+def extract_keywords(text):
+    """Keywords from the preprocessing header's 'Key Words (KW)' section, as a list.
+    Empty if the section is missing or preprocessing failed for this doc."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if "#<--" in line and "Key Words (KW)" in line), None)
+    if start is None:
+        return []
+    body = []
+    for line in lines[start + 1:]:
+        if "#<--" in line:
+            break
+        line = line.strip()
+        if line.endswith("-->"):
+            line = line[:-3].rstrip()
+        for prefix in ("<!--", "//", "--", "REM ", "#"):
+            if line.startswith(prefix):
+                line = line[len(prefix):].strip()
+                break
+        if line:
+            body.append(line)
+    keywords = []
+    for kw in ",".join(body).split(","):
+        kw = kw.strip()
+        if kw and kw.lower() != "failed to generate" and kw not in keywords:
+            keywords.append(kw)
+    return keywords
+
+
+_id_index = None
+
+
+def find_doc_by_id(exploit_id):
+    """Corpus file whose name (without extension) is exploit_id, or None.
+    Exploit IDs are unique across the corpus. Safe for untrusted input: only indexed files are returned."""
+    global _id_index
+    if _id_index is None:
+        _id_index = {p.stem: p for p in CORPUS_DIR.rglob("*") if p.is_file()}
+    return _id_index.get(exploit_id)
 
 
 def find_doc_file(doc_path):
-    """CORPUS_DIR / doc_path, falling back to a lookup by file name if that path does not exist."""
-    global _name_index
+    """CORPUS_DIR / doc_path, falling back to a lookup by exploit ID if that path does not exist.
+    Only for paths from chunks.tsv, not from users: the direct path is opened as given."""
     path = CORPUS_DIR / doc_path
     if path.is_file():
         return path
-    if _name_index is None:
-        _name_index = {p.name: p for p in CORPUS_DIR.rglob("*") if p.is_file()}
-    return _name_index.get(Path(doc_path).name)
+    return find_doc_by_id(Path(doc_path).stem)
 
 
 def retrieve_original_documents(doc_paths):
@@ -207,6 +244,7 @@ def retrieve_original_documents(doc_paths):
                 "doc_path": doc_path,
                 "path": str(path),
                 "content": content,
+                "keywords": extract_keywords(text),
             }
         )
     return originals
@@ -283,7 +321,10 @@ def generate_explanations(query, documents, explanation_chain):
 # Full search + display
 def search_exploits(query, retriever, dense_retriever, reranker, explanation_chain):
     doc_paths = retrieve_top_exploits(query, retriever, dense_retriever, reranker)
-    documents = retrieve_original_documents(doc_paths)
+    documents = [
+        {**doc, "score": LAST_RANK_SCORES.get(doc["doc_path"])}
+        for doc in retrieve_original_documents(doc_paths)
+    ]
     if not documents:
         raise SystemExit("None of the retrieved documents could be found in the corpus; check CORPUS_DIR.")
     return generate_explanations(query, documents, explanation_chain)
