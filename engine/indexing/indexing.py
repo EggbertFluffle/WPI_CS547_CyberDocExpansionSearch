@@ -12,7 +12,7 @@ CHUNK_LENGTH = 500
 BATCH_SIZE = 16
 
 INDEX_DIR = Path(__file__).resolve().parent  # engine/indexing
-CORPUS_DIR = INDEX_DIR.parent.parent / "corpus" / "exploits"
+CORPUS_DIR = INDEX_DIR.parent.parent / "preprocessed_corpus" / "exploits"
 EMBEDDINGS_PATH = INDEX_DIR / "embeddings.npy"
 CHUNKS_PATH = INDEX_DIR / "chunks.tsv"
 DEFAULT_QUERY = "io_uring sendmsg"

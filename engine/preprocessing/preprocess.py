@@ -8,7 +8,7 @@ WPI_CS547/
 │   └── engine/
 │       └── preprocessing/
 │           └── preprocess.py
-└── WPI_CS547_ExploitDB_Small/
+└── raw_corpus/
     ├── files_exploits.csv
     └── exploits/
 
@@ -38,14 +38,14 @@ from tqdm import tqdm
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parents[1]
-DATASET_ROOT = PROJECT_ROOT.parent / "WPI_CS547_ExploitDB_Small"
+DATASET_ROOT = PROJECT_ROOT.parent / "raw_corpus"
 """
 Note that the csv file is used to process documents: only docs in the csv 
 file are processed.
 """
 
 CSV_PATH = DATASET_ROOT / "files_exploits.csv"
-OUTPUT_ROOT = SCRIPT_DIR / "expanded_exploits"
+OUTPUT_ROOT = SCRIPT_DIR / "preprocessed_corpus"
 
 API_BASE = "http://127.0.0.1:8080/v1"
 CHAT_ENDPOINT = f"{API_BASE}/chat/completions"
