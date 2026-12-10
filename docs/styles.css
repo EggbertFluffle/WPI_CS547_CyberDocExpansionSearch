@@ -64,3 +64,41 @@ table {
 	margin-inline: auto;
 	margin-block: 2rem;
 }
+
+.site-footer {
+	margin-top: auto;
+	padding-top: 1.5rem;
+	border-top: 1px solid rgba(190, 239, 158, 0.3);
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+	font-size: 0.85rem;
+}
+
+.site-footer p {
+	text-indent: 0;
+	margin: 0 0 0.3rem 0;
+	opacity: 0.9;
+}
+
+.site-footer .project-title {
+	color: var(--accent2);
+	font-weight: 700;
+	opacity: 1;
+}
+
+.site-footer .disclaimer {
+	font-style: italic;
+	opacity: 0.7;
+}
+
+.footer-logo {
+	flex-shrink: 0;
+	display: block;
+}
+
+.footer-logo img {
+	display: block;
+	height: 56px;
+	width: auto;
+}
