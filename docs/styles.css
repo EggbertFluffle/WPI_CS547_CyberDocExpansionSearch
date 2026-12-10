@@ -46,7 +46,7 @@ p {
 }
 
 ul {
-	margin-inline: 10%;
+	margin-inline: 7%;
 	margin-bottom: 0.5rem;
 }
 
@@ -54,41 +54,13 @@ a {
 	color: var(--accent2);
 }
 
-nav {
-	display: flex;
-	justify-content: space-between;
+table, th, td {
+	border: 1px solid white;
+	border-collapse: collapse;
+	padding: 5px;
 }
 
-.search {
-	display: flex;
-	width: 100%;
-	margin-block: 5%;
-	font-size: 1.25rem;
-
-	#search-input {
-		flex-grow: 1;
-		border: none;
-		padding: 0.5rem;
-		margin-right: 1rem;
-		color: var(--background2);
-		font-size: inherit;
-	}
-
-	#search-input:focus {
-		outline: none;
-	}
-
-	#search-button {
-		padding: 0.5rem;
-		color: var(--background2);
-		background-color: var(--accent2);
-		border: none;
-		font-size: inherit;
-		transition: background-color 0.1s linear;
-	}
-
-	#search-button:hover {
-		cursor: pointer;
-		background-color: var(--accent1);
-	}
+table {
+	margin-inline: auto;
+	margin-block: 2rem;
 }
