@@ -7,7 +7,7 @@ WPI_CS547_CyberDocExpansionSearch-main/
 ├── engine/
 │  ├── preprocessing/
 │  └── preprocess.py
-└── raw_corpus/
+└── corpus/
    ├── files_exploits.csv
    └── exploits/             
     
@@ -38,7 +38,7 @@ from tqdm import tqdm
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parents[1]
-DATASET_ROOT = PROJECT_ROOT / "raw_corpus"
+DATASET_ROOT = PROJECT_ROOT / "corpus"
 """
 Note that the csv file is used to process documents: only docs in the csv 
 file are processed.

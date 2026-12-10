@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, List
 
 import numpy as np
+import torch
 from llama_cpp import Llama
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
@@ -24,6 +25,7 @@ CHUNKS_PATH = PROJECT_ROOT / "engine" / "indexing" / "chunks.tsv"
 
 MODEL_NAME = "saidutta69/LFM2.5-8B-A1B-heretic"
 RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
+RERANKER_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 # Base URL of the llama.cpp server that runs MODEL_NAME (OpenAI-compatible API).
 LLAMA_SERVER_URL = os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8080")
@@ -144,7 +146,6 @@ def retrieve_top_exploits(query, retriever, dense_retriever, reranker):
     print(f"\n[{time.perf_counter() - t0:.1f}s] Hybrid retrieval - {len(candidates)} candidate chunks")
 
     t0 = time.perf_counter()
-    # rerank_scores = list(reranker.score([(query, c.page_content) for c in candidates]))
     rerank_scores = list(
         reranker.client.predict(
             [(query, c.page_content) for c in candidates],
@@ -355,9 +356,12 @@ def load_pipeline():
         weights=[0.5, 0.5],
     )
 
-    reranker = HuggingFaceCrossEncoder(
-        model_name=RERANKER_MODEL, model_kwargs={"device": "cpu"}
-    )
+    reranker_kwargs = {"device": RERANKER_DEVICE}
+    if RERANKER_DEVICE == "cuda":
+        reranker_kwargs["model_kwargs"] = {"torch_dtype": torch.float16}
+        reranker_kwargs["max_length"] = 512
+    reranker = HuggingFaceCrossEncoder(model_name=RERANKER_MODEL, model_kwargs=reranker_kwargs)
+    print("Reranker device:", reranker.client.model.device)
 
     explanation_chain = build_explanation_chain()
     return hybrid_retriever, dense_retriever, reranker, explanation_chain
@@ -384,9 +388,12 @@ def main():
         weights=[0.5, 0.5],
     )
 
-    reranker = HuggingFaceCrossEncoder(
-        model_name=RERANKER_MODEL, model_kwargs={"device": "cpu"}
-    )
+    reranker_kwargs = {"device": RERANKER_DEVICE}
+    if RERANKER_DEVICE == "cuda":
+        reranker_kwargs["model_kwargs"] = {"torch_dtype": torch.float16}
+        reranker_kwargs["max_length"] = 512
+    reranker = HuggingFaceCrossEncoder(model_name=RERANKER_MODEL, model_kwargs=reranker_kwargs)
+    print("Reranker device:", reranker.client.model.device)
 
     explanation_chain = build_explanation_chain()
 

@@ -1,2 +1,3 @@
-./raw_corpus/
-./preprocessed_corpus/
+/raw_corpus
+/corpus
+/preprocessed_corpus
