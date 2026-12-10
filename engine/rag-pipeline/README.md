@@ -20,7 +20,12 @@ python -m venv .venv
 ```
 
 The prebuilt index (`embeddings.npy`, `chunks.tsv`) must exist in
-`engine/indexing/`.
+`engine/indexing/`. If not, you can install them with
+
+```bash
+wget https://eggbert.xyz/files/embeddings.npy ../indexing/embeddings.npy
+wget https://eggbert.xyz/files/chunks.tsv ../indexing/chunks.tsv
+```
 
 Start the server:
 
