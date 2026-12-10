@@ -144,7 +144,14 @@ def retrieve_top_exploits(query, retriever, dense_retriever, reranker):
     print(f"\n[{time.perf_counter() - t0:.1f}s] Hybrid retrieval - {len(candidates)} candidate chunks")
 
     t0 = time.perf_counter()
-    rerank_scores = list(reranker.score([(query, c.page_content) for c in candidates]))
+    # rerank_scores = list(reranker.score([(query, c.page_content) for c in candidates]))
+    rerank_scores = list(
+        reranker.client.predict(
+            [(query, c.page_content) for c in candidates],
+            batch_size=4,
+            show_progress_bar=False,
+        )
+    )
     ranked = sorted(zip(candidates, rerank_scores), key=lambda pair: pair[1], reverse=True)[:TOP_K_CHUNKS]
     print(f"[{time.perf_counter() - t0:.1f}s] Reranker scoring")
     print("\nAfter reranking - reranker score:")
