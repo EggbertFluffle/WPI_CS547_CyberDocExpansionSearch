@@ -3,14 +3,14 @@ Expand Exploit-DB documents using a local llama.cpp server.
 
 Expected project structure:
 
-WPI_CS547/
-├── WPI_CS547_CyberDocExpansionSearch-main/
-│   └── engine/
-│       └── preprocessing/
-│           └── preprocess.py
+WPI_CS547_CyberDocExpansionSearch-main/
+├── engine/
+│  ├── preprocessing/
+│  └── preprocess.py
 └── raw_corpus/
-    ├── files_exploits.csv
-    └── exploits/
+   ├── files_exploits.csv
+   └── exploits/             
+    
 
 Run:
     python preprocess.py
@@ -38,14 +38,14 @@ from tqdm import tqdm
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parents[1]
-DATASET_ROOT = PROJECT_ROOT.parent / "raw_corpus"
+DATASET_ROOT = PROJECT_ROOT / "raw_corpus"
 """
 Note that the csv file is used to process documents: only docs in the csv 
 file are processed.
 """
 
 CSV_PATH = DATASET_ROOT / "files_exploits.csv"
-OUTPUT_ROOT = SCRIPT_DIR / "preprocessed_corpus"
+OUTPUT_ROOT = PROJECT_ROOT / "preprocessed_corpus"
 
 API_BASE = "http://127.0.0.1:8080/v1"
 CHAT_ENDPOINT = f"{API_BASE}/chat/completions"
